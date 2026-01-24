@@ -43,6 +43,31 @@ services:
       - "6379:6379"
     command: redis-server --appendonly yes
 
+  spark-master:
+    image: apache/spark:3.5.0
+    container_name: spark-master
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master"]
+    environment: 
+      - SPARK_MASTER_HOST=0.0.0.0
+      - SPARK_MASTER_WEBUI_PORT=8080
+    ports:
+      - "8081:8080" # Spark UI
+      - "7077:7077" # Spark master
+    volumes:
+      - ./src:/app/src
+
+  spark-worker:
+    image: apache/spark:3.5.0
+    container_name: spark-worker
+    command: ["opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
+    environment:
+      - SPARK_WORKER_MEMORY=2G
+      - SPARK_WORKER_CORES=2
+    depends_on:
+      - spark-master
+    volumes:
+      - ./src:/app/src
+
   # Kafka UI (for visualization)
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
@@ -59,3 +84,4 @@ services:
 networks:
   default:
     name: featureforge-network
+
