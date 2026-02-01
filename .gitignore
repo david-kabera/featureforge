@@ -7,4 +7,8 @@ __pycache__/
 data/
 .idea/
 .vscode/
-.CLAUDE/
+# Claude Code (local development only)
+.claude/
+CLAUDE.md
+docs/CLAUDE_CODE_IMPLEMENTATION_GUIDE.md
+docs/QUICK_REFERENCE.md
