@@ -20,6 +20,8 @@ dependencies = [
 
     # Storage
     "redis>=5.0.0",
+    "qdrant-client>=1.7.0",
+
 
     # API
     "fastapi>=0.109.0",

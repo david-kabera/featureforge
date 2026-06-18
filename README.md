@@ -1,6 +1,6 @@
 # 🔥 FeatureForge
 
-**Production-grade real-time feature platform for ML systems**
+**The feature store for the LLM era — streaming features for classical ML and vector features for LLM applications, served from the same platform**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
@@ -13,16 +13,25 @@
 
 ## The Problem
 
-Every company with ML in production faces the same bottleneck: **getting features from raw data to model inference consistently, quickly, and reliably.**
+Every company with ML in production faces the same bottleneck: **getting features from raw data to model inference consistently, quickly, and reliably.** For LLM applications, that problem has a second dimension: *there's no standard way to treat embeddings, prompt versions, and eval scores as first-class features.*
 
+**Classical ML problems:**
 - 🔄 **Training-Serving Skew**: Features computed differently in notebooks vs production
 - ⏰ **Stale Features**: Batch jobs run nightly, models see 24-hour-old data
 - 📊 **Data Leakage**: Training data accidentally includes future information
 - 🔍 **No Observability**: Model degrades, nobody knows if it's data or model
 
-**FeatureForge solves this** with a unified platform for streaming and batch features, online and offline serving, and production-grade observability.
+**LLM-era problems:**
+- 🗂️ **Scattered Embeddings**: Vectors stored ad-hoc, no versioning or lineage
+- 💸 **No Cost Visibility**: LLM spend invisible until the invoice arrives
+- 🧪 **Eval as an Afterthought**: Evaluation scores not treated as features, not tracked over time
+- 🔁 **Two Platforms**: Classical ML features and LLM features served from different systems
+
+**FeatureForge solves both** — streaming and batch features, online/offline/vector serving, and LLM observability, all from one platform.
 
 ## ✨ Features
+
+**Classical ML**
 
 | Capability | Description |
 |------------|-------------|
@@ -34,13 +43,23 @@ Every company with ML in production faces the same bottleneck: **getting feature
 | **Drift Detection** | Automatic alerts when distributions shift |
 | **Data Quality** | Great Expectations integration |
 
+**LLM Era** *(v0.2 — in progress)*
+
+| Capability | Description |
+|------------|-------------|
+| **Embedding Store** | Qdrant-backed vector features with ANN search at <10ms p99 |
+| **Embedding Pipeline** | Streaming text → vector pipeline via Spark + schema registry |
+| **LLM Telemetry Features** | Windowed latency, cost, error rate features over LLM calls |
+| **Eval Features** | LLM-as-judge and golden dataset scores as first-class retrievable features |
+| **Semantic Search Serving** | `POST /features/embedding/search` — text in, top-k results out |
+
 ## 🚀 Quick Start
 
 ### Option 1: Docker (Recommended)
 
 ```bash
 # Clone the repo
-git clone https://github.com/YOUR_USERNAME/featureforge.git
+git clone https://github.com/david-kabera/featureforge.git
 cd featureforge
 
 # Start all services
@@ -102,47 +121,50 @@ make demo
 ## 🏗️ Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                        DATA SOURCES                              │
-│   CDC (Debezium)  │  App Events  │  Batch (S3)  │  APIs         │
-└─────────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                    STREAMING INGESTION                           │
-│              Apache Kafka + Schema Registry                      │
-└─────────────────────────────────────────────────────────────────┘
-                              │
-              ┌───────────────┴───────────────┐
-              ▼                               ▼
-┌──────────────────────┐        ┌──────────────────────┐
-│   STREAMING COMPUTE  │        │    BATCH COMPUTE     │
-│   Spark Streaming    │        │    Spark + dbt       │
-│   <1 min latency     │        │    Hourly/Daily      │
-└──────────────────────┘        └──────────────────────┘
-              │                               │
-              └───────────────┬───────────────┘
-                              ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                       FEATURE STORE                              │
-│  ┌─────────────────┐              ┌─────────────────┐           │
-│  │  ONLINE STORE   │              │  OFFLINE STORE  │           │
-│  │     Redis       │              │   Delta Lake    │           │
-│  │    <10ms p99    │              │  Point-in-time  │           │
-│  └─────────────────┘              └─────────────────┘           │
-└─────────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                      SERVING LAYER                               │
-│         FastAPI  │  Training Export  │  Feature Registry         │
-└─────────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                        CONSUMERS                                 │
-│    ML Training  │  Real-Time Inference  │  Analytics             │
-└─────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│                           DATA SOURCES                                │
+│  CDC (Debezium) │ App Events │ Batch (S3) │ LLM Calls │ APIs         │
+└──────────────────────────────────────────────────────────────────────┘
+                                    │
+                                    ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│                       STREAMING INGESTION                             │
+│                 Apache Kafka + Schema Registry                        │
+│   classical-events  │  llm-requests  │  llm-responses  │  evals      │
+└──────────────────────────────────────────────────────────────────────┘
+                                    │
+              ┌─────────────────────┼─────────────────────┐
+              ▼                     ▼                     ▼
+┌─────────────────────┐ ┌──────────────────────┐ ┌───────────────────┐
+│  STREAMING COMPUTE  │ │  EMBEDDING PIPELINE  │ │  LLM METRICS JOB │
+│  Spark Streaming    │ │  Spark Streaming     │ │  Spark Streaming  │
+│  Classical features │ │  text → vectors      │ │  latency / cost   │
+│  <1 min latency     │ │  → Qdrant            │ │  → Redis features │
+└─────────────────────┘ └──────────────────────┘ └───────────────────┘
+              │                     │                     │
+              └─────────────────────┼─────────────────────┘
+                                    ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│                          FEATURE STORE                                │
+│  ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐   │
+│  │  ONLINE STORE    │  │  OFFLINE STORE   │  │  VECTOR STORE    │   │
+│  │     Redis        │  │   Delta Lake     │  │     Qdrant       │   │
+│  │   <10ms p99      │  │  Point-in-time   │  │  ANN <10ms p99   │   │
+│  │ classical + LLM  │  │  training data   │  │  embedding feats │   │
+│  └──────────────────┘  └──────────────────┘  └──────────────────┘   │
+└──────────────────────────────────────────────────────────────────────┘
+                                    │
+                                    ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│                          SERVING LAYER                                │
+│  FastAPI │ /features/{entity} │ /features/embedding/search │ Registry │
+└──────────────────────────────────────────────────────────────────────┘
+                                    │
+                                    ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│                           CONSUMERS                                   │
+│   Classical ML Training │ Real-Time Inference │ RAG Apps │ Analytics  │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
 [View detailed architecture →](docs/architecture.md)
@@ -199,14 +221,24 @@ Benchmarked on AWS (m5.xlarge instances):
 
 ## 🗺️ Roadmap
 
-- [x] Streaming feature computation
-- [x] Online/offline feature stores
-- [x] Point-in-time training data
-- [x] Drift detection
-- [ ] Feature versioning (v0.2)
-- [ ] Multi-tenant support (v0.3)
-- [ ] Kubernetes operator (v0.4)
-- [ ] Web UI for feature exploration (v0.5)
+**Shipped (v0.1)**
+- [x] Streaming feature computation (Kafka → Spark → Redis)
+- [x] Online/offline feature stores (Redis + Delta Lake)
+- [x] Point-in-time correct training data
+- [x] Drift detection and data quality (Great Expectations)
+
+**In Progress (v0.2 — LLM Feature Layer)**
+- [ ] LLM event schemas (requests, responses, evals, RAG queries)
+- [ ] Qdrant vector store backend
+- [ ] Embedding pipeline (Spark Streaming → Qdrant)
+- [ ] LLM telemetry features (latency, cost, error rate as streaming features)
+- [ ] Eval scores as first-class features
+- [ ] Semantic search serving endpoint
+
+**Planned**
+- [ ] Feature versioning (v0.3)
+- [ ] Multi-tenant support (v0.4)
+- [ ] Kubernetes operator (v0.5)
 
 [View full roadmap →](ROADMAP.md)
 
@@ -254,7 +286,7 @@ MIT License - see [LICENSE](LICENSE) for details.
 </p>
 
 <p align="center">
-  <a href="https://linkedin.com/in/YOUR_PROFILE">LinkedIn</a> •
-  <a href="https://twitter.com/YOUR_HANDLE">Twitter</a> •
-  <a href="mailto:your@email.com">Email</a>
+  <a href="https://linkedin.com/in/david-kabera-883806247/">LinkedIn</a> •
+  <a href="https://twitter.com/dave_kabera">Twitter</a> •
+  <a href="mailto:davekabera@gmail.com">Email</a>
 </p>

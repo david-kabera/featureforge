@@ -1,15 +1,16 @@
 """
 Pydantic event schema for FeatureForge
 
-These are the cannonical data contracts for all events flowing through the platform.
+These are the canonical data contracts for all events flowing through the platform.
 Every producer must serialize to these schemas; every consumer deserializes from them.
 """
 
 from datetime import datetime
 from enum import Enum
 from uuid import UUID, uuid4
+from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 class EventType(str, Enum):
     PAGE_VIEW = "page_view"
@@ -19,6 +20,11 @@ class EventType(str, Enum):
     CHECKOUT_START = "checkout_start"
     PURCHASE = "purchase"
     SEARCH = "search"
+    LLM_REQUEST = "llm_request"
+    LLM_RESPONSE = "llm_response"
+    EVAL = "eval"
+    RAG_QUERY = "rag_query"
+    EMBEDDING = "embedding"
 
 
 class BaseEvent(BaseModel):
@@ -69,6 +75,64 @@ class SearchEvent(BaseEvent):
     result_count: int = Field(ge=0)
 
 
+class LLMRequestEvent(BaseEvent):
+    event_type: EventType = EventType.LLM_REQUEST
+    model: str
+    prompt_tokens: int = Field(ge=0)
+    temperature: float = Field(ge=0.0, le=2.0)
+    system_prompt_hash: str | None = None
+    request_id: str
+
+
+class LLMResponseEvent(BaseEvent):
+    event_type: EventType = EventType.LLM_RESPONSE
+    request_id: str
+    completion_tokens: int = Field(ge=0)
+    finish_reason: str
+    latency_ms: float = Field(ge=0.0)
+    cost_usd: float = Field(ge=0.0)
+    model: str
+
+
+class EvalEvent(BaseEvent):
+    event_type: EventType = EventType.EVAL
+    request_id: str
+    eval_type: str
+    score: float = Field(ge=0.0, le=1.0)
+    eval_model: str
+    criteria: str
+    passed: bool
+
+
+class RAGQueryEvent(BaseEvent):
+    event_type: EventType = EventType.RAG_QUERY
+    query_text: str
+    retrieved_doc_ids: list[str]
+    relevance_scores: list[float]
+    answer: str
+    retrieval_latency_ms: float = Field(ge=0.0)
+
+    @field_validator("relevance_scores")
+    @classmethod
+    def scores_match_docs(
+        cls, v: list[float], info: Any
+    ) -> list[float]:
+        doc_ids = info.data.get("retrieved_doc_ids", [])
+        if len(v) != len(doc_ids):
+            raise ValueError(
+                "relevance_scores length must match retrieved_doc_ids length"
+            )
+        return v
+    
+
+class EmbeddingEvent(BaseEvent):
+    event_type: EventType = EventType.EMBEDDING
+    source_text: str
+    model_id: str
+    vector_dim: int = Field(ge=1)
+    content_hash: str
+
+
 # Union type used by the Kafka consumer to deserialize any inbound event
 AnyEvent = (
     PageViewEvent
@@ -76,5 +140,10 @@ AnyEvent = (
     | CartEvent
     | PurchaseEvent
     | SearchEvent
+    | LLMRequestEvent
+    | LLMResponseEvent
+    | EvalEvent
+    | RAGQueryEvent
+    | EmbeddingEvent
     | BaseEvent
 )

@@ -54,6 +54,22 @@ class FeatureStoreSettings(BaseSettings):
     offline_enabled: bool = True
     delta_table_path: str = "/tmp/featureforge/delta"
 
+
+class VectorStoreSettings(BaseSettings):
+    """Qdrant vector store configuration."""
+
+    model_config = SettingsConfigDict(env_prefix="VECTOR_")
+
+    host: str = "localhost"
+    port: int = 6333
+    grpc_port: int = 6334
+    use_grpc: bool = False
+    api_key: str | None = None
+    collection_name: str = "featureforge_embeddings"
+    vector_dim: int = 1536
+    distance_metric: str = "Cosine"
+    top_k_default: int = 10
+
 class Settings(BaseSettings):
     """
     Root application settings.
@@ -89,6 +105,7 @@ class Settings(BaseSettings):
     spark: SparkSettings = SparkSettings()
     feature_store: FeatureStoreSettings = FeatureStoreSettings()
     logging: LogConfig = LogConfig()
+    vector_store: VectorStoreSettings = VectorStoreSettings()
 
 def get_settings() -> Settings:
     """

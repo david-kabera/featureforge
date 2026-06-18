@@ -18,7 +18,46 @@ This roadmap outlines the planned development of FeatureForge. Priorities may sh
 
 ---
 
-## v0.2.0 - Feature Versioning (Q2 2026)
+## v0.2.0 - LLM Feature Layer (Q3 2026)
+
+**Theme**: Extend FeatureForge into the LLM era — vector features, embedding pipelines, and LLM observability as first-class platform primitives.
+
+- [ ] **LLM Event Schemas**
+  - `LLMRequestEvent` / `LLMResponseEvent` — prompt tokens, latency, cost, finish reason
+  - `EvalEvent` — evaluation scores as structured features (LLM-as-judge, golden datasets)
+  - `RAGQueryEvent` — retrieval queries, retrieved docs, relevance scores
+  - `EmbeddingEvent` — text → vector lineage and metadata
+
+- [ ] **Vector Store Backend**
+  - Qdrant-backed `VectorStore` with the same interface discipline as `RedisStore`
+  - ANN search serving at <10ms p99 for up to 1M vectors
+  - `VectorStoreSettings` config class (`VECTOR_*` env prefix)
+  - Qdrant service added to `docker-compose.yml`
+
+- [ ] **Embedding Pipeline**
+  - `embedding_processor.py` Spark job: consumes `EmbeddingEvent` → generates vectors → writes to Qdrant
+  - Pluggable embedding model interface (local mock for dev, remote model for prod)
+  - Schema registry integration for embedding events
+
+- [ ] **LLM Metrics Processor**
+  - `llm_metrics_processor.py` Spark streaming job
+  - Windowed features: `avg_latency_5m`, `p99_latency_5m`, `total_cost_1h`, `error_rate_5m`, `tokens_per_request`
+  - Writes to Redis alongside classical ML features — same serving path
+
+- [ ] **New Serving Endpoints**
+  - `POST /features/embedding/search` — semantic similarity search (text → top-k)
+  - `GET /features/llm/{model_id}/metrics` — real-time LLM quality features
+  - `GET /features/eval/{experiment_id}` — evaluation scores as retrievable features
+
+- [ ] **Settings and Config**
+  - `VectorStoreSettings` with Qdrant host/port/collection configuration
+  - `LLMObservabilitySettings` with per-model cost-per-token and eval thresholds
+
+**Target**: One platform serving both classical ML features and LLM application features. No separate vector database to operate.
+
+---
+
+## v0.3.0 - Feature Versioning (Q4 2026)
 
 **Theme**: Production-grade feature management
 
@@ -41,7 +80,7 @@ This roadmap outlines the planned development of FeatureForge. Priorities may sh
 
 ---
 
-## v0.3.0 - Multi-Tenant Support (Q3 2026)
+## v0.4.0 - Multi-Tenant Support (Q1 2027)
 
 **Theme**: Enterprise readiness
 
@@ -63,7 +102,7 @@ This roadmap outlines the planned development of FeatureForge. Priorities may sh
 
 ---
 
-## v0.4.0 - Kubernetes Operator (Q4 2026)
+## v0.5.0 - Kubernetes Operator (Q3 2027)
 
 **Theme**: Cloud-native deployment
 
@@ -86,7 +125,7 @@ This roadmap outlines the planned development of FeatureForge. Priorities may sh
 
 ---
 
-## v0.5.0 - Web UI (Q1 2027)
+## v0.6.0 - Web UI (Q4 2027)
 
 **Theme**: Self-service feature exploration
 
@@ -154,13 +193,14 @@ These are ideas we're considering but haven't scheduled:
 
 ## Release Schedule
 
-| Version | Target Date | Status |
-|---------|-------------|--------|
-| v0.1.0 | Q1 2026 | ✅ Released |
-| v0.2.0 | Q2 2026 | 🚧 In Progress |
-| v0.3.0 | Q3 2026 | 📋 Planned |
-| v0.4.0 | Q4 2026 | 📋 Planned |
-| v0.5.0 | Q1 2027 | 📋 Planned |
+| Version | Theme | Target Date | Status |
+|---------|-------|-------------|--------|
+| v0.1.0 | Classical ML Feature Store | Q1 2026 | ✅ Released |
+| v0.2.0 | LLM Feature Layer | Q3 2026 | 🚧 In Progress |
+| v0.3.0 | Feature Versioning | Q4 2026 | 📋 Planned |
+| v0.4.0 | Multi-Tenant Support | Q2 2027 | 📋 Planned |
+| v0.5.0 | Kubernetes Operator | Q3 2027 | 📋 Planned |
+| v0.6.0 | Web UI | Q4 2027 | 📋 Planned |
 
 ---
 
